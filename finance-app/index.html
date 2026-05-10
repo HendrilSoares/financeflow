@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>FinanceFlow</title>
+<meta name="description" content="Controle financeiro pessoal com receitas, despesas, metas e relatórios."/>
+<meta name="theme-color" content="#5B4EE8"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="FinanceFlow"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="icon" type="image/png" href="icons/icon-192.png"/>
+<link rel="apple-touch-icon" href="icons/icon-192.png"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --primary:#5B4EE8;--primary-light:#EEF0FF;--primary-dark:#3D2FC0;
+  --success:#1D9E75;--success-light:#E1F5EE;
+  --danger:#E24B4A;--danger-light:#FCEBEB;
+  --warning:#BA7517;--warning-light:#FAEEDA;
+  --bg:#F7F7FB;--card:#FFFFFF;--text:#1A1A2E;--text-muted:#6B6B80;
+  --border:rgba(0,0,0,0.08);--radius:16px;--radius-sm:10px;
+  --shadow:0 2px 12px rgba(91,78,232,0.07);--nav-h:64px;--header-h:60px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;max-width:430px;margin:0 auto;overflow-x:hidden}
+#app{padding-bottom:calc(var(--nav-h)+16px);min-height:100vh}
+
+/* HEADER */
+.header{position:sticky;top:0;z-index:100;background:var(--card);border-bottom:1px solid var(--border);height:var(--header-h);display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.header-logo{display:flex;align-items:center;gap:8px}
+.header-logo img{height:34px;width:auto;border-radius:6px}
+.header-month{font-size:14px;color:var(--text-muted);font-weight:500}
+
+/* NAV */
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:430px;height:var(--nav-h);background:var(--card);border-top:1px solid var(--border);display:flex;z-index:200}
+.nav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;background:none;border:none;color:var(--text-muted);font-size:10px;font-weight:500;padding:8px 4px;transition:color .18s}
+.nav-item svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+.nav-item.active{color:var(--primary)}
+.nav-add{flex:1;display:flex;align-items:center;justify-content:center;background:none;border:none;cursor:pointer}
+.nav-add-btn{width:48px;height:48px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(91,78,232,0.4);transition:transform .18s}
+.nav-add-btn:active{transform:scale(.93)}
+.nav-add-btn svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2.5}
+
+/* PAGES */
+.page{display:none;padding-bottom:8px;animation:fadeIn .22s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* BALANCE HERO */
+.balance-hero{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%);border-radius:var(--radius);margin:16px 16px 0;padding:24px 20px 20px;color:#fff;box-shadow:0 6px 24px rgba(91,78,232,0.28)}
+.balance-label{font-size:13px;opacity:.8;margin-bottom:6px}
+.balance-value{font-size:34px;font-weight:700;letter-spacing:-1px;margin-bottom:18px}
+.balance-row{display:grid;grid-template-columns:1fr 1px 1fr}
+.balance-divider{background:rgba(255,255,255,0.25)}
+.balance-col{text-align:center;padding:0 8px}
+.balance-col-label{font-size:11px;opacity:.75;margin-bottom:3px}
+.balance-col-val{font-size:16px;font-weight:600}
+.inc-color{color:#9FFBCF}
+.exp-color{color:#FFB3B3}
+
+/* SECTION */
+.section-title{font-size:15px;font-weight:600;color:var(--text);margin:20px 16px 10px;display:flex;justify-content:space-between;align-items:center}
+.section-link{font-size:13px;color:var(--primary);font-weight:500;cursor:pointer}
+
+/* STATS GRID */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 16px}
+.stat-card{background:var(--card);border-radius:var(--radius-sm);padding:14px;box-shadow:var(--shadow)}
+.stat-icon{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;margin-bottom:10px}
+.stat-val{font-size:18px;font-weight:700}
+.stat-lbl{font-size:12px;color:var(--text-muted);margin-top:2px}
+
+/* TRANSACTIONS */
+.tx-list{margin:0 16px;display:flex;flex-direction:column;gap:8px}
+.tx-item{background:var(--card);border-radius:var(--radius-sm);padding:13px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow)}
+.tx-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.tx-info{flex:1;min-width:0}
+.tx-name{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tx-cat{font-size:12px;color:var(--text-muted);margin-top:2px}
+.tx-right{text-align:right;flex-shrink:0}
+.tx-amount{font-size:15px;font-weight:600}
+.tx-amount.income{color:var(--success)}
+.tx-amount.expense{color:var(--danger)}
+.tx-date{font-size:11px;color:var(--text-muted);margin-top:2px}
+.del-btn{background:none;border:none;cursor:pointer;color:var(--danger);padding:4px;display:flex;align-items:center;flex-shrink:0}
+.del-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* GOALS */
+.goal-item{background:var(--card);border-radius:var(--radius-sm);padding:16px;box-shadow:var(--shadow);margin:0 16px 10px}
+.goal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.goal-name{font-size:14px;font-weight:600}
+.goal-pct{font-size:13px;color:var(--primary);font-weight:600}
+.goal-amounts{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-bottom:7px}
+.prog-bar{height:6px;background:var(--primary-light);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;background:var(--primary);border-radius:99px;transition:width .5s}
+.prog-fill.done{background:var(--success)}
+.goal-emoji{font-size:22px;margin-bottom:10px;display:block}
+
+/* BUDGET */
+.budget-item{background:var(--card);border-radius:var(--radius-sm);padding:14px 16px;box-shadow:var(--shadow);margin:0 16px 10px}
+.budget-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.budget-cat{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+.budget-vals{font-size:12px;color:var(--text-muted)}
+.bud-bar{height:5px;background:#F0EFF5;border-radius:99px;overflow:hidden}
+.bud-fill{height:100%;border-radius:99px;transition:width .5s}
+.bud-ok{background:var(--success)}.bud-warn{background:var(--warning)}.bud-over{background:var(--danger)}
+.budget-del{background:none;border:none;cursor:pointer;color:var(--danger);font-size:18px;line-height:1;padding:0 0 0 8px}
+
+/* CHARTS */
+.chart-card{background:var(--card);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow);margin:0 16px 14px}
+.chart-title{font-size:14px;font-weight:600;margin-bottom:16px}
+.chart-wrap{position:relative;height:200px}
+.period-tabs{display:flex;gap:6px;margin:0 16px 14px}
+.period-tab{flex:1;padding:8px 0;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--card);color:var(--text-muted);font-size:13px;font-weight:500;cursor:pointer;text-align:center;transition:all .18s}
+.period-tab.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+/* MONTH TABS */
+.month-tab{display:flex;background:var(--card);margin:0 16px 14px;border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--border)}
+.month-btn{flex:1;padding:10px 4px;font-size:12px;font-weight:500;color:var(--text-muted);cursor:pointer;text-align:center;border:none;background:none;transition:all .15s}
+.month-btn.active{color:var(--primary);border-bottom:2px solid var(--primary)}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:500;align-items:flex-end;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--card);border-radius:24px 24px 0 0;padding:0 0 32px;width:100%;max-width:430px;animation:slideUp .28s cubic-bezier(.34,1.56,.64,1);max-height:92vh;overflow-y:auto}
+@keyframes slideUp{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
+.modal-handle{width:40px;height:4px;background:var(--border);border-radius:99px;margin:12px auto 0}
+.modal-title{font-size:17px;font-weight:700;padding:18px 20px 0;margin-bottom:20px}
+.form-group{margin:0 20px 16px}
+.form-label{font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;display:block;text-transform:uppercase;letter-spacing:.5px}
+.form-input{width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:15px;color:var(--text);background:var(--bg);outline:none;transition:border-color .18s}
+.form-input:focus{border-color:var(--primary)}
+.form-select{width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:15px;color:var(--text);background:var(--bg);outline:none;cursor:pointer}
+.form-select:focus{border-color:var(--primary)}
+.type-toggle{display:flex;gap:8px}
+.type-btn{flex:1;padding:11px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);font-size:14px;font-weight:600;cursor:pointer;transition:all .18s;color:var(--text-muted)}
+.type-btn.income.active{background:var(--success-light);border-color:var(--success);color:var(--success)}
+.type-btn.expense.active{background:var(--danger-light);border-color:var(--danger);color:var(--danger)}
+.cat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cat-btn{padding:10px 4px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);cursor:pointer;font-size:11px;color:var(--text-muted);text-align:center;transition:all .18s}
+.cat-btn.active{border-color:var(--primary);background:var(--primary-light);color:var(--primary)}
+.cat-btn span{display:block;font-size:20px;margin-bottom:3px}
+.btn-submit{width:calc(100% - 40px);margin:4px 20px 0;padding:15px;background:var(--primary);color:#fff;border:none;border-radius:var(--radius-sm);font-size:16px;font-weight:700;cursor:pointer;transition:transform .18s,background .18s}
+.btn-submit:active{transform:scale(.97);background:var(--primary-dark)}
+.btn-secondary{width:calc(100% - 40px);margin:8px 20px 0;padding:13px;background:transparent;color:var(--text-muted);border:1.5px solid var(--border);border-radius:var(--radius-sm);font-size:15px;font-weight:600;cursor:pointer}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:48px 24px;color:var(--text-muted)}
+.empty-icon{font-size:52px;margin-bottom:14px}
+.empty h3{font-size:16px;font-weight:600;color:var(--text);margin-bottom:8px}
+.empty p{font-size:14px;line-height:1.6}
+.empty-btn{margin-top:20px;display:inline-block;padding:12px 24px;background:var(--primary);color:#fff;border:none;border-radius:99px;font-size:14px;font-weight:600;cursor:pointer}
+
+/* LEGEND */
+.cat-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.cat-legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-muted)}
+.cat-dot{width:8px;height:8px;border-radius:50%}
+
+/* TOAST */
+.toast{position:fixed;bottom:calc(var(--nav-h)+16px);left:50%;transform:translateX(-50%) translateY(20px);background:#1A1A2E;color:#fff;padding:10px 20px;border-radius:99px;font-size:14px;font-weight:500;opacity:0;transition:all .3s;z-index:1000;white-space:nowrap;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* DIVIDER */
+.tx-date-divider{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;padding:4px 0 2px;margin:4px 0 0}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- HEADER -->
+<header class="header">
+  <div class="header-logo">
+    <img src="icons/logo.svg" alt="FinanceFlow"/>
+  </div>
+  <span class="header-month" id="headerMonth"></span>
+</header>
+
+<!-- PÁGINA: INÍCIO -->
+<div class="page active" id="page-home">
+  <div class="balance-hero">
+    <div class="balance-label">Saldo disponível</div>
+    <div class="balance-value" id="balanceVal">R$ 0,00</div>
+    <div class="balance-row">
+      <div class="balance-col">
+        <div class="balance-col-label">↑ Receitas</div>
+        <div class="balance-col-val inc-color" id="totalInc">R$ 0,00</div>
+      </div>
+      <div class="balance-divider"></div>
+      <div class="balance-col">
+        <div class="balance-col-label">↓ Despesas</div>
+        <div class="balance-col-val exp-color" id="totalExp">R$ 0,00</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title">Resumo do mês</div>
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#EEF0FF">💳</div>
+      <div class="stat-val" id="txCount">0</div>
+      <div class="stat-lbl">Transações</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#E1F5EE">📅</div>
+      <div class="stat-val" id="avgTx">R$ 0</div>
+      <div class="stat-lbl">Gasto médio/dia</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#FAEEDA">📊</div>
+      <div class="stat-val" id="topCatVal" style="font-size:13px">—</div>
+      <div class="stat-lbl">Maior categoria</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon" style="background:#FCEBEB">🎯</div>
+      <div class="stat-val" id="goalsCount">0</div>
+      <div class="stat-lbl">Metas ativas</div>
+    </div>
+  </div>
+
+  <div class="section-title">
+    Últimas transações
+    <span class="section-link" onclick="goTo('transactions')">Ver todas</span>
+  </div>
+  <div class="tx-list" id="recentTx"></div>
+</div>
+
+<!-- PÁGINA: TRANSAÇÕES -->
+<div class="page" id="page-transactions">
+  <div class="section-title">Transações</div>
+  <div class="month-tab" id="monthTabTx">
+    <button class="month-btn active" data-m="0">Este mês</button>
+    <button class="month-btn" data-m="1">Mês anterior</button>
+    <button class="month-btn" data-m="2">Todos</button>
+  </div>
+  <div class="tx-list" id="allTx"></div>
+</div>
+
+<!-- PÁGINA: METAS -->
+<div class="page" id="page-goals">
+  <div class="section-title">
+    Metas de economia
+    <span class="section-link" onclick="openGoalModal()">+ Nova meta</span>
+  </div>
+  <div id="goalsList"></div>
+
+  <div class="section-title" style="margin-top:8px">
+    Orçamento por categoria
+    <span class="section-link" onclick="openBudgetModal()">+ Novo</span>
+  </div>
+  <div id="budgetList"></div>
+</div>
+
+<!-- PÁGINA: RELATÓRIOS -->
+<div class="page" id="page-reports">
+  <div class="section-title">Relatórios</div>
+  <div class="period-tabs" id="periodTabs">
+    <button class="period-tab active" data-p="month">Mês</button>
+    <button class="period-tab" data-p="3months">3 Meses</button>
+    <button class="period-tab" data-p="year">Ano</button>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Receitas vs Despesas</div>
+    <div class="chart-wrap"><canvas id="barChart"></canvas></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Despesas por categoria</div>
+    <div class="chart-wrap"><canvas id="donutChart"></canvas></div>
+    <div class="cat-legend" id="donutLegend"></div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title">Evolução do saldo (30 dias)</div>
+    <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+  </div>
+</div>
+
+</div><!-- /app -->
+
+<!-- NAV BOTTOM -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="goTo('home')" id="nav-home">
+    <svg viewBox="0 0 24 24"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+    Início
+  </button>
+  <button class="nav-item" onclick="goTo('transactions')" id="nav-transactions">
+    <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+    Extrato
+  </button>
+  <button class="nav-add" onclick="openAddModal()">
+    <div class="nav-add-btn">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </div>
+  </button>
+  <button class="nav-item" onclick="goTo('goals')" id="nav-goals">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>
+    Metas
+  </button>
+  <button class="nav-item" onclick="goTo('reports')" id="nav-reports">
+    <svg viewBox="0 0 24 24"><path d="M4 20V10M8 20V4M12 20v-8M16 20V7M20 20v-5"/></svg>
+    Relatórios
+  </button>
+</nav>
+
+<!-- MODAL: NOVA TRANSAÇÃO -->
+<div class="modal-overlay" id="addModal" onclick="if(event.target===this)closeModal('addModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Nova transação</div>
+    <div class="form-group">
+      <label class="form-label">Tipo</label>
+      <div class="type-toggle">
+        <button class="type-btn expense active" id="btnExpense" onclick="setType('expense')">− Despesa</button>
+        <button class="type-btn income" id="btnIncome" onclick="setType('income')">+ Receita</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Valor (R$)</label>
+      <input class="form-input" id="txAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0,00"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição</label>
+      <input class="form-input" id="txDesc" type="text" placeholder="Ex: Supermercado, Salário..." maxlength="50"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Data</label>
+      <input class="form-input" id="txDate" type="date"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Categoria</label>
+      <div class="cat-grid" id="catGrid"></div>
+    </div>
+    <button class="btn-submit" onclick="saveTransaction()">Salvar transação</button>
+  </div>
+</div>
+
+<!-- MODAL: NOVA META -->
+<div class="modal-overlay" id="goalModal" onclick="if(event.target===this)closeModal('goalModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Nova meta</div>
+    <div class="form-group">
+      <label class="form-label">Nome da meta</label>
+      <input class="form-input" id="goalName" type="text" placeholder="Ex: Viagem, Carro, Reserva..." maxlength="40"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Escolha um emoji</label>
+      <div id="emojiPicker" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Valor alvo (R$)</label>
+      <input class="form-input" id="goalTarget" type="number" inputmode="decimal" min="1" placeholder="0,00"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Já guardado (R$) — opcional</label>
+      <input class="form-input" id="goalSaved" type="number" inputmode="decimal" min="0" placeholder="0,00"/>
+    </div>
+    <button class="btn-submit" onclick="saveGoal()">Criar meta</button>
+  </div>
+</div>
+
+<!-- MODAL: ADICIONAR AO GOAL -->
+<div class="modal-overlay" id="goalAddModal" onclick="if(event.target===this)closeModal('goalAddModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="goalAddTitle">Adicionar à meta</div>
+    <div class="form-group">
+      <label class="form-label">Valor a adicionar (R$)</label>
+      <input class="form-input" id="goalAddAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0,00"/>
+    </div>
+    <button class="btn-submit" onclick="confirmAddToGoal()">Adicionar</button>
+    <button class="btn-secondary" onclick="closeModal('goalAddModal')">Cancelar</button>
+  </div>
+</div>
+
+<!-- MODAL: NOVO ORÇAMENTO -->
+<div class="modal-overlay" id="budgetModal" onclick="if(event.target===this)closeModal('budgetModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Novo orçamento</div>
+    <div class="form-group">
+      <label class="form-label">Categoria</label>
+      <select class="form-select" id="budgetCat"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Limite mensal (R$)</label>
+      <input class="form-input" id="budgetLimit" type="number" inputmode="decimal" min="1" placeholder="Ex: 500,00"/>
+    </div>
+    <button class="btn-submit" onclick="saveBudget()">Salvar orçamento</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// CONSTANTES
+const CATS_EXPENSE = [
+  {id:'food',      icon:'🍔', name:'Alimentação'},
+  {id:'transport', icon:'🚗', name:'Transporte'},
+  {id:'health',    icon:'💊', name:'Saúde'},
+  {id:'education', icon:'📚', name:'Educação'},
+  {id:'leisure',   icon:'🎮', name:'Lazer'},
+  {id:'home',      icon:'🏠', name:'Casa'},
+  {id:'clothing',  icon:'👕', name:'Roupas'},
+  {id:'other',     icon:'📦', name:'Outros'},
+];
+const CATS_INCOME = [
+  {id:'salary',     icon:'💼', name:'Salário'},
+  {id:'freelance',  icon:'💻', name:'Freelance'},
+  {id:'investment', icon:'📈', name:'Investimento'},
+  {id:'gift',       icon:'🎁', name:'Presente'},
+  {id:'other_inc',  icon:'📦', name:'Outros'},
+];
+const ALL_CATS = [...CATS_EXPENSE, ...CATS_INCOME];
+const GOAL_EMOJIS = ['🎯','✈️','🏠','🚗','🎓','💍','📱','💪','🌴','🛒','🎸','🏋️','🐶','👶','💊'];
+const COLORS = ['#5B4EE8','#1D9E75','#E24B4A','#BA7517','#0F6E56','#993C1D','#3B6D11','#534AB7','#C4456A'];
+
+// ESTADO
+let txType = 'expense';
+let selectedCat = null;
+let selectedEmoji = GOAL_EMOJIS[0];
+let goalEditId = null;
+let activePeriod = 'month';
+let currentTxFilter = 0;
+let barChart, donutChart, lineChart;
+
+// STORAGE
+function getData() {
+  return JSON.parse(localStorage.getItem('ff_v3') || 'null') || {transactions:[], goals:[], budgets:[]};
+}
+function saveData(d) { localStorage.setItem('ff_v3', JSON.stringify(d)); }
+
+// FORMATAÇÃO
+function fmt(v) {
+  return 'R$ ' + Math.abs(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtDate(s) {
+  const d = new Date(s + 'T12:00:00');
+  return d.toLocaleDateString('pt-BR', {day:'2-digit', month:'short'});
+}
+function getMonthTx(offset = 0) {
+  const d = getData(), now = new Date();
+  const rawM = now.getMonth() - offset;
+  const tY = rawM < 0 ? now.getFullYear()-1 : now.getFullYear();
+  const tM = ((rawM % 12) + 12) % 12;
+  return d.transactions.filter(t => {
+    const td = new Date(t.date + 'T12:00:00');
+    return td.getFullYear() === tY && td.getMonth() === tM;
+  });
+}
+function catById(id) { return ALL_CATS.find(c => c.id === id) || {icon:'📦', name:'Outros'}; }
+
+// HEADER
+function setHeaderMonth() {
+  document.getElementById('headerMonth').textContent =
+    new Date().toLocaleDateString('pt-BR', {month:'long', year:'numeric'});
+}
+
+// NAVEGAÇÃO
+function goTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  const nav = document.getElementById('nav-' + page);
+  if (nav) nav.classList.add('active');
+  if (page === 'home') renderHome();
+  if (page === 'transactions') renderAllTx(currentTxFilter);
+  if (page === 'goals') renderGoals();
+  if (page === 'reports') renderReports();
+}
+
+// HOME
+function renderHome() {
+  const txs = getMonthTx(0);
+  const income  = txs.filter(t => t.type==='income').reduce((s,t) => s+t.amount, 0);
+  const expense = txs.filter(t => t.type==='expense').reduce((s,t) => s+t.amount, 0);
+
+  document.getElementById('balanceVal').textContent = fmt(income - expense);
+  document.getElementById('totalInc').textContent   = fmt(income);
+  document.getElementById('totalExp').textContent   = fmt(expense);
+  document.getElementById('txCount').textContent    = txs.length;
+
+  const days = Math.max(1, new Date().getDate());
+  document.getElementById('avgTx').textContent = 'R$ ' + Math.round(expense / days).toLocaleString('pt-BR');
+
+  const catT = {};
+  txs.filter(t => t.type==='expense').forEach(t => { catT[t.category] = (catT[t.category]||0) + t.amount; });
+  const top = Object.entries(catT).sort((a,b) => b[1]-a[1])[0];
+  document.getElementById('topCatVal').textContent = top
+    ? catById(top[0]).icon + ' ' + catById(top[0]).name : '—';
+
+  const d = getData();
+  document.getElementById('goalsCount').textContent = d.goals.length;
+
+  const recent = [...d.transactions].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,5);
+  renderTxList(recent, 'recentTx', false);
+}
+
+// TRANSACTION LIST
+function renderTxList(txs, cid, showDel) {
+  const el = document.getElementById(cid);
+  if (!txs.length) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">📭</div>
+      <h3>Nenhuma transação</h3>
+      <p>Toque no botão <strong>+</strong> para registrar sua primeira receita ou despesa.</p>
+    </div>`;
+    return;
+  }
+  el.innerHTML = txs.map(t => {
+    const cat = catById(t.category);
+    return `<div class="tx-item">
+      <div class="tx-icon" style="background:${t.type==='income'?'#E1F5EE':'#FCEBEB'}">${cat.icon}</div>
+      <div class="tx-info">
+        <div class="tx-name">${t.desc}</div>
+        <div class="tx-cat">${cat.name}</div>
+      </div>
+      <div class="tx-right">
+        <div class="tx-amount ${t.type}">${t.type==='income'?'+':'−'}${fmt(t.amount)}</div>
+        <div class="tx-date">${fmtDate(t.date)}</div>
+      </div>
+      ${showDel ? `<button class="del-btn" onclick="deleteTx('${t.id}',event)" title="Remover">
+        <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+      </button>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function deleteTx(id, e) {
+  e && e.stopPropagation();
+  const d = getData();
+  d.transactions = d.transactions.filter(t => t.id !== id);
+  saveData(d);
+  renderHome();
+  renderAllTx(currentTxFilter);
+  showToast('Transação removida');
+}
+
+// EXTRATO
+function renderAllTx(filter) {
+  currentTxFilter = filter;
+  let txs;
+  if (filter === 2) txs = getData().transactions;
+  else txs = getMonthTx(filter);
+  renderTxList([...txs].sort((a,b) => new Date(b.date)-new Date(a.date)), 'allTx', true);
+}
+
+document.getElementById('monthTabTx').addEventListener('click', e => {
+  const btn = e.target.closest('.month-btn');
+  if (!btn) return;
+  document.querySelectorAll('#monthTabTx .month-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAllTx(parseInt(btn.dataset.m));
+});
+
+// METAS
+function renderGoals() {
+  const d = getData();
+  const el = document.getElementById('goalsList');
+
+  if (!d.goals.length) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-icon">🎯</div>
+      <h3>Nenhuma meta criada</h3>
+      <p>Crie sua primeira meta financeira e acompanhe seu progresso!</p>
+      <button class="empty-btn" onclick="openGoalModal()">Criar primeira meta</button>
+    </div>`;
+  } else {
+    el.innerHTML = d.goals.map(g => {
+      const pct = Math.min(100, Math.round((g.saved / g.target) * 100));
+      return `<div class="goal-item">
+        <span class="goal-emoji">${g.emoji}</span>
+        <div class="goal-header">
+          <div class="goal-name">${g.name}</div>
+          <div class="goal-pct">${pct}%</div>
+        </div>
+        <div class="goal-amounts">
+          <span>${fmt(g.saved)} guardados</span>
+          <span>Meta: ${fmt(g.target)}</span>
+        </div>
+        <div class="prog-bar"><div class="prog-fill ${pct>=100?'done':''}" style="width:${pct}%"></div></div>
+        ${pct>=100 ? '<div style="color:var(--success);font-size:13px;margin-top:8px;font-weight:600">🎉 Meta atingida!</div>' : ''}
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button onclick="openAddToGoal('${g.id}')" style="flex:1;padding:9px;border:1.5px solid var(--primary);border-radius:8px;background:var(--primary-light);color:var(--primary);font-size:13px;font-weight:600;cursor:pointer">+ Depositar</button>
+          <button onclick="deleteGoal('${g.id}')" style="padding:9px 14px;border:1.5px solid var(--border);border-radius:8px;background:var(--bg);color:var(--danger);font-size:13px;font-weight:600;cursor:pointer">Remover</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  renderBudgets();
+}
+
+function openAddToGoal(id) {
+  goalEditId = id;
+  const d = getData();
+  const g = d.goals.find(g => g.id === id);
+  if (!g) return;
+  document.getElementById('goalAddTitle').textContent = '+ Depositar em: ' + g.name;
+  document.getElementById('goalAddAmount').value = '';
+  document.getElementById('goalAddModal').classList.add('open');
+}
+
+function confirmAddToGoal() {
+  const val = parseFloat(document.getElementById('goalAddAmount').value);
+  if (!val || isNaN(val) || val <= 0) return showToast('Informe um valor válido');
+  const d = getData();
+  const g = d.goals.find(g => g.id === goalEditId);
+  if (g) {
+    g.saved = Math.min(g.target, g.saved + val);
+    saveData(d);
+    closeModal('goalAddModal');
+    renderGoals();
+    renderHome();
+    showToast('Depósito registrado! 💰');
+  }
+}
+
+function deleteGoal(id) {
+  const d = getData();
+  d.goals = d.goals.filter(g => g.id !== id);
+  saveData(d);
+  renderGoals();
+  renderHome();
+  showToast('Meta removida');
+}
+
+// ORÇAMENTO
+function renderBudgets() {
+  const d = getData();
+  const el = document.getElementById('budgetList');
+  const txs = getMonthTx(0).filter(t => t.type === 'expense');
+
+  if (!d.budgets.length) {
+    el.innerHTML = `<div class="empty" style="padding:24px">
+      <div class="empty-icon" style="font-size:36px">💰</div>
+      <h3>Nenhum orçamento</h3>
+      <p>Defina limites por categoria para controlar seus gastos.</p>
+      <button class="empty-btn" onclick="openBudgetModal()">Criar orçamento</button>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = d.budgets.map((b,i) => {
+    const spent = txs.filter(t => t.category === b.catId).reduce((s,t) => s+t.amount, 0);
+    const pct = Math.min(100, Math.round((spent / b.limit) * 100));
+    const cls = pct >= 100 ? 'bud-over' : pct >= 80 ? 'bud-warn' : 'bud-ok';
+    const cat = catById(b.catId);
+    return `<div class="budget-item">
+      <div class="budget-header">
+        <div class="budget-cat">${cat.icon} ${cat.name}</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="budget-vals">${fmt(spent)} / ${fmt(b.limit)}</div>
+          <button class="budget-del" onclick="deleteBudget(${i})" title="Remover">×</button>
+        </div>
+      </div>
+      <div class="bud-bar"><div class="bud-fill ${cls}" style="width:${pct}%"></div></div>
+      ${pct>=100?'<div style="color:var(--danger);font-size:11px;margin-top:4px;font-weight:600">⚠️ Limite ultrapassado!</div>':pct>=80?'<div style="color:var(--warning);font-size:11px;margin-top:4px;font-weight:600">⚠️ Atenção: '+pct+'% do limite usado</div>':''}
+    </div>`;
+  }).join('');
+}
+
+function deleteBudget(idx) {
+  const d = getData();
+  d.budgets.splice(idx, 1);
+  saveData(d);
+  renderBudgets();
+  showToast('Orçamento removido');
+}
+
+function openBudgetModal() {
+  const d = getData();
+  const usedCats = d.budgets.map(b => b.catId);
+  const available = CATS_EXPENSE.filter(c => !usedCats.includes(c.id));
+  if (!available.length) return showToast('Todos os orçamentos já foram criados');
+  const sel = document.getElementById('budgetCat');
+  sel.innerHTML = available.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+  document.getElementById('budgetLimit').value = '';
+  document.getElementById('budgetModal').classList.add('open');
+}
+
+function saveBudget() {
+  const catId = document.getElementById('budgetCat').value;
+  const limit = parseFloat(document.getElementById('budgetLimit').value);
+  if (!limit || limit <= 0) return showToast('Informe um limite válido');
+  const cat = catById(catId);
+  const d = getData();
+  d.budgets.push({catId, limit});
+  saveData(d);
+  closeModal('budgetModal');
+  renderBudgets();
+  showToast('Orçamento criado! 📊');
+}
+
+// RELATÓRIOS
+function renderReports() {
+  renderBarChart();
+  renderDonutChart();
+  renderLineChart();
+}
+
+function getPeriodTx() {
+  const d = getData(), now = new Date();
+  if (activePeriod === 'month') {
+    return d.transactions.filter(t => {
+      const td = new Date(t.date+'T12:00:00');
+      return td.getFullYear()===now.getFullYear() && td.getMonth()===now.getMonth();
+    });
+  }
+  if (activePeriod === '3months') {
+    const cut = new Date(now.getFullYear(), now.getMonth()-2, 1);
+    return d.transactions.filter(t => new Date(t.date+'T12:00:00') >= cut);
+  }
+  return d.transactions;
+}
+
+function renderBarChart() {
+  const ctx = document.getElementById('barChart').getContext('2d');
+  const months = [], inc = [], exp = [];
+  for (let i = 4; i >= 0; i--) {
+    const txs = getMonthTx(i), now = new Date();
+    const md = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    months.push(md.toLocaleDateString('pt-BR', {month:'short'}));
+    inc.push(txs.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0));
+    exp.push(txs.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0));
+  }
+  if (barChart) barChart.destroy();
+  barChart = new Chart(ctx, {
+    type:'bar',
+    data:{labels:months, datasets:[
+      {label:'Receitas', data:inc, backgroundColor:'rgba(29,158,117,0.8)', borderRadius:6},
+      {label:'Despesas', data:exp, backgroundColor:'rgba(226,75,74,0.8)', borderRadius:6},
+    ]},
+    options:{responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom', labels:{font:{size:12}, boxWidth:12}}},
+      scales:{y:{ticks:{callback:v=>'R$'+Math.round(v).toLocaleString('pt-BR')}, grid:{color:'rgba(0,0,0,0.04)'}}, x:{grid:{display:false}}}}
+  });
+}
+
+function renderDonutChart() {
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  const txs = getPeriodTx().filter(t => t.type==='expense');
+  const catT = {};
+  txs.forEach(t => { catT[t.category] = (catT[t.category]||0) + t.amount; });
+  const entries = Object.entries(catT).sort((a,b) => b[1]-a[1]);
+  const leg = document.getElementById('donutLegend');
+  if (!entries.length) {
+    if (donutChart) donutChart.destroy();
+    leg.innerHTML = '<span style="font-size:13px;color:var(--text-muted)">Nenhuma despesa no período</span>';
+    return;
+  }
+  const labels = entries.map(([id]) => catById(id).name);
+  const values = entries.map(([,v]) => v);
+  leg.innerHTML = labels.map((l,i) => `<div class="cat-legend-item"><div class="cat-dot" style="background:${COLORS[i%COLORS.length]}"></div>${l}</div>`).join('');
+  if (donutChart) donutChart.destroy();
+  donutChart = new Chart(ctx, {
+    type:'doughnut',
+    data:{labels, datasets:[{data:values, backgroundColor:COLORS.slice(0,values.length), borderWidth:0, hoverOffset:4}]},
+    options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, cutout:'65%'}
+  });
+}
+
+function renderLineChart() {
+  const ctx = document.getElementById('lineChart').getContext('2d');
+  const d = getData(), now = new Date();
+  const sorted = [...d.transactions].sort((a,b) => new Date(a.date)-new Date(b.date));
+  const labels = [], bals = [];
+  let running = 0;
+  for (let i = 29; i >= 0; i--) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate()-i);
+    const ds = day.toISOString().split('T')[0];
+    sorted.filter(t => t.date === ds).forEach(t => { running += t.type==='income' ? t.amount : -t.amount; });
+    if (i % 5 === 0) {
+      labels.push(day.toLocaleDateString('pt-BR', {day:'2-digit', month:'short'}));
+      bals.push(Math.round(running*100)/100);
+    }
+  }
+  if (lineChart) lineChart.destroy();
+  lineChart = new Chart(ctx, {
+    type:'line',
+    data:{labels, datasets:[{
+      label:'Saldo', data:bals,
+      borderColor:'#5B4EE8', backgroundColor:'rgba(91,78,232,0.08)',
+      fill:true, tension:0.4, pointRadius:4, borderWidth:2, pointBackgroundColor:'#5B4EE8'
+    }]},
+    options:{responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{y:{ticks:{callback:v=>'R$'+Math.round(v).toLocaleString('pt-BR')}, grid:{color:'rgba(0,0,0,0.04)'}}, x:{grid:{display:false}}}}
+  });
+}
+
+document.getElementById('periodTabs').addEventListener('click', e => {
+  const btn = e.target.closest('.period-tab');
+  if (!btn) return;
+  document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  activePeriod = btn.dataset.p;
+  renderReports();
+});
+
+// MODAL: TRANSAÇÃO
+function openAddModal() {
+  document.getElementById('txAmount').value = '';
+  document.getElementById('txDesc').value = '';
+  document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+  selectedCat = null;
+  setType('expense');
+  document.getElementById('addModal').classList.add('open');
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function setType(t) {
+  txType = t;
+  document.getElementById('btnIncome').classList.toggle('active', t==='income');
+  document.getElementById('btnExpense').classList.toggle('active', t==='expense');
+  renderCatGrid();
+}
+
+function renderCatGrid() {
+  const cats = txType === 'income' ? CATS_INCOME : CATS_EXPENSE;
+  selectedCat = null;
+  document.getElementById('catGrid').innerHTML = cats.map(c =>
+    `<button class="cat-btn" data-id="${c.id}" onclick="selectCat('${c.id}')">
+      <span>${c.icon}</span>${c.name}
+    </button>`
+  ).join('');
+}
+
+function selectCat(id) {
+  selectedCat = id;
+  document.querySelectorAll('#catGrid .cat-btn').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+}
+
+function saveTransaction() {
+  const amount = parseFloat(document.getElementById('txAmount').value);
+  const desc   = document.getElementById('txDesc').value.trim();
+  const date   = document.getElementById('txDate').value;
+  if (!amount || amount <= 0) return showToast('Informe um valor válido');
+  if (!desc)                  return showToast('Informe uma descrição');
+  if (!date)                  return showToast('Informe a data');
+  if (!selectedCat)           return showToast('Selecione uma categoria');
+  const d = getData();
+  d.transactions.push({id: Date.now().toString(), type:txType, amount, desc, date, category:selectedCat});
+  saveData(d);
+  closeModal('addModal');
+  renderHome();
+  showToast(txType==='income' ? 'Receita registrada! ✓' : 'Despesa registrada! ✓');
+}
+
+// MODAL: META
+function openGoalModal() {
+  document.getElementById('goalName').value = '';
+  document.getElementById('goalTarget').value = '';
+  document.getElementById('goalSaved').value = '';
+  selectedEmoji = GOAL_EMOJIS[0];
+  document.getElementById('emojiPicker').innerHTML = GOAL_EMOJIS.map(e =>
+    `<button id="em_${e}" onclick="selectEmoji('${e}')" style="font-size:24px;padding:6px;border:2px solid ${e===selectedEmoji?'var(--primary)':'transparent'};border-radius:8px;background:none;cursor:pointer">${e}</button>`
+  ).join('');
+  document.getElementById('goalModal').classList.add('open');
+}
+
+function selectEmoji(e) {
+  selectedEmoji = e;
+  document.querySelectorAll('[id^="em_"]').forEach(btn =>
+    btn.style.borderColor = btn.id === 'em_'+e ? 'var(--primary)' : 'transparent'
+  );
+}
+
+function saveGoal() {
+  const name   = document.getElementById('goalName').value.trim();
+  const target = parseFloat(document.getElementById('goalTarget').value);
+  const saved  = parseFloat(document.getElementById('goalSaved').value) || 0;
+  if (!name)              return showToast('Informe o nome da meta');
+  if (!target || target<=0) return showToast('Informe o valor alvo');
+  if (saved > target)     return showToast('Valor guardado não pode ser maior que a meta');
+  const d = getData();
+  d.goals.push({id: Date.now().toString(), name, emoji:selectedEmoji, target, saved});
+  saveData(d);
+  closeModal('goalModal');
+  renderGoals();
+  renderHome();
+  showToast('Meta criada! 🎯');
+}
+
+// TOAST
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// SERVICE WORKER
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+}
+
+// LIMPAR DADOS ANTIGOS (versões anteriores)
+['ff_data','ff_v1','ff_v2'].forEach(k => localStorage.removeItem(k));
+
+// RESETAR DADOS SE VIER DE VERSÃO ANTIGA
+(function(){
+  const current = localStorage.getItem('ff_v3');
+  if (current) {
+    const parsed = JSON.parse(current);
+    // Se vier dados de demo (tem transações com ids sequenciais antigos como '1','2'...)
+    const hasDemo = parsed.transactions && parsed.transactions.some(t => ['1','2','3','4','5','6','7','8','9','10','11','12','13'].includes(t.id));
+    if (hasDemo) { localStorage.removeItem('ff_v3'); }
+  }
+})();
+
+// INIT
+setHeaderMonth();
+renderCatGrid();
+renderHome();
+</script>
+</body>
+</html>
